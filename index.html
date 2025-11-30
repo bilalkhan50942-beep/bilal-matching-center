@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bilal Matching Center — Offline App</title>
+  <style>
+    /* Basic Shopify-like clean card UI */
+    :root{--bg:#f6f7fb;--card:#fff;--accent:#2a7bf6;--muted:#6b7280;--danger:#e11d48}
+    *{box-sizing:border-box}
+    body{font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);margin:0;color:#0f172a}
+    header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px}
+    h1{font-size:18px;margin:0}
+    nav{display:flex;gap:8px;flex-wrap:wrap}
+    button.tab{background:var(--card);border:1px solid #e6eefb;padding:10px 14px;border-radius:10px;cursor:pointer}
+    button.tab.active{box-shadow:0 4px 14px rgba(42,123,246,.12)}
+    .main{padding:12px;max-width:1200px;margin:0 auto}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 2px 6px rgba(2,6,23,.04);margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+    input[type=text], input[type=number], select, textarea, input[type=date]{width:100%;padding:8px;border:1px solid #eef2ff;border-radius:8px}
+    .btn{background:var(--accent);color:#fff;padding:8px 12px;border-radius:10px;border:none;cursor:pointer}
+    .btn.secondary{background:#64748b}
+    .muted{color:var(--muted);font-size:13px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left}
+    .img-thumb{height:48px;border-radius:6px}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#f1f5f9;color:#0f172a;font-size:12px}
+    .danger{color:var(--danger)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .search{display:flex;gap:8px}
+    .small{width:120px}
+    .right{margin-left:auto}
+    .collapse{cursor:pointer;color:var(--accent)}
+    @media (max-width:760px){header{flex-direction:column;align-items:flex-start} .right{margin-left:0}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Bilal Matching Center</h1>
+  <nav id="mainTabs"></nav>
+</header>
+<div class="main">
+  <!-- Toolbar -->
+  <div class="card controls">
+    <div class="search">
+      <input id="globalSearch" placeholder="Search products, orders, shops..." />
+      <button class="btn" id="searchBtn">Search</button>
+    </div>
+    <div class="right">
+      <button class="tab" id="exportJson">Export JSON</button>
+      <button class="tab" id="importJson">Import JSON</button>
+      <button class="tab secondary" id="loginBtn">Admin Login</button>
+    </div>
+  </div>
+
+  <!-- Pages -->
+  <section id="stockPage" class="page" style="display:none">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:12px">
+        <h2 style="margin:0">Stock Details (Products)</h2>
+        <div class="muted">Admin only</div>
+        <div class="right">
+          <button class="btn" id="newProductBtn">New Product</button>
+          <button class="btn secondary" id="importProductsCsv">Import CSV</button>
+        </div>
+      </div>
+      <div id="productList" style="margin-top:12px"></div>
+    </div>
+    <div class="card" id="productEditor" style="display:none">
+      <h3 id="productEditorTitle">Add Product</h3>
+      <div class="grid">
+        <div>
+          <label>Product Name (English only)</label>
+          <input id="prod_name" />
+        </div>
+        <div>
+          <label>Category</label>
+          <input id="prod_category" />
+        </div>
+        <div>
+          <label>Colors (comma separated)</label>
+          <input id="prod_colors" />
+        </div>
+        <div>
+          <label>Initial Stock (meters)</label>
+          <input id="prod_stock" type="number" step="0.01" />
+        </div>
+        <div>
+          <label>Purchase Price / meter</label>
+          <input id="prod_cost" type="number" step="0.01" />
+        </div>
+        <div>
+          <label>Default Selling Price / meter</label>
+          <input id="prod_price" type="number" step="0.01" />
+        </div>
+        <div>
+          <label>Unit Options</label>
+          <div>
+            <label><input type="checkbox" id="u_meter" checked /> meter</label>
+            <label><input type="checkbox" id="u_shalwar" /> shalwar</label>
+            <label><input type="checkbox" id="u_1suit" /> 1 suit</label>
+            <label><input type="checkbox" id="u_15suit" /> 1.5 suit</label>
+            <label><input type="checkbox" id="u_2suit" /> 2 suit</label>
+          </div>
+        </div>
+        <div>
+          <label>Reorder Threshold (meters)</label>
+          <input id="prod_thresh" type="number" step="0.01" value="1" />
+        </div>
+        <div>
+          <label>Product Image</label>
+          <input id="prod_img" type="file" accept="image/*" />
+        </div>
+        <div style="grid-column:1/-1;display:flex;gap:8px">
+          <button class="btn" id="saveProduct">Save Product</button>
+          <button class="btn secondary" id="cancelProduct">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="roznamaPage" class="page" style="display:none">
+    <div class="card">
+      <h2>Roznama — Daily Orders</h2>
+      <div class="grid">
+        <div>
+          <label>Date</label>
+          <input id="order_date" type="date" />
+        </div>
+        <div>
+          <label>Plaza</label>
+          <select id="order_plaza"></select>
+        </div>
+        <div>
+          <label>Floor</label>
+          <select id="order_floor"></select>
+        </div>
+        <div>
+          <label>Shop Number (1-60)</label>
+          <select id="order_shop"></select>
+        </div>
+        <div>
+          <label>Customer Name (optional)</label>
+          <input id="order_customer" />
+        </div>
+        <div>
+          <label>Product</label>
+          <select id="order_product"></select>
+        </div>
+        <div>
+          <label>Color</label>
+          <select id="order_color"></select>
+        </div>
+        <div>
+          <label>Unit</label>
+          <select id="order_unit">
+            <option value="meter">meter</option>
+            <option value="shalwar">shalwar</option>
+            <option value="1suit">1 suit</option>
+            <option value="1.5suit">1.5 suit</option>
+            <option value="2suit">2 suit</option>
+          </select>
+        </div>
+        <div>
+          <label>Quantity</label>
+          <input id="order_qty" type="number" step="0.01" value="1" />
+        </div>
+        <div>
+          <label>Price per unit</label>
+          <input id="order_price" type="number" step="0.01" />
+        </div>
+        <div>
+          <label>Bill Amount</label>
+          <input id="order_bill" type="number" step="0.01" readonly />
+        </div>
+        <div>
+          <label>Received Amount</label>
+          <input id="order_received" type="number" step="0.01" value="0" />
+        </div>
+        <div>
+          <label>Return Quantity</label>
+          <input id="order_return_qty" type="number" step="0.01" value="0" />
+        </div>
+        <div>
+          <label>Notes</label>
+          <input id="order_notes" />
+        </div>
+        <div>
+          <label>Photo (optional)</label>
+          <input id="order_img" type="file" accept="image/*" />
+        </div>
+        <div style="grid-column:1/-1;display:flex;gap:8px">
+          <button class="btn" id="saveOrder">Save Order</button>
+          <button class="btn secondary" id="clearOrder">Clear</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Today's Roznama — Grouped by Shop</h3>
+      <div class="muted">Grouped rows show combined totals per shop. Click expand to see individual orders.</div>
+      <div id="roznamaGrouped" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section id="collectionsPage" class="page" style="display:none">
+    <div class="card">
+      <h2>Collections / Wasooli</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <label>Date range</label>
+        <input id="col_from" type="date" />
+        <input id="col_to" type="date" />
+        <button class="btn" id="col_filter">Filter</button>
+        <button class="btn secondary" id="nightMode">Night Collections</button>
+      </div>
+      <div id="collectionsList" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section id="expensesPage" class="page" style="display:none">
+    <div class="card">
+      <h2>Expenses</h2>
+      <div class="grid">
+        <div><label>Date</label><input id="exp_date" type="date" /></div>
+        <div><label>Plaza (optional)</label><input id="exp_plaza" /></div>
+        <div><label>Category</label><input id="exp_cat" /></div>
+        <div><label>Name</label><input id="exp_name" /></div>
+        <div><label>Amount</label><input id="exp_amount" type="number" step="0.01" /></div>
+        <div><label>Notes</label><input id="exp_notes" /></div>
+        <div style="grid-column:1/-1"><button class="btn" id="saveExp">Save Expense</button></div>
+      </div>
+      <div style="margin-top:12px" id="expenseList"></div>
+    </div>
+  </section>
+
+  <section id="reportsPage" class="page" style="display:none">
+    <div class="card">
+      <h2>Reports & Dashboard</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label>Range</label>
+        <input id="rep_from" type="date" />
+        <input id="rep_to" type="date" />
+        <button class="btn" id="genReport">Generate</button>
+        <button class="tab" id="exportCsv">Export CSV</button>
+      </div>
+      <div id="reportOutput" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section id="adminPage" class="page" style="display:none">
+    <div class="card">
+      <h2>Admin Settings</h2>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="managePlazas">Manage Plazas/Floors/Shops</button>
+        <button class="btn" id="priceOverrides">Set Per-Shop Prices</button>
+        <button class="btn" id="changePass">Change Admin Password</button>
+        <button class="btn secondary" id="factoryReset">Factory Reset (Admin)</button>
+      </div>
+      <div id="adminPanel" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <footer style="margin-top:24px;text-align:center;color:var(--muted)">Data stored locally in your browser (localStorage). Export to backup.</footer>
+</div>
+
+<script>
+/* Bilal Matching Center — Single-file offline app
+   - Uses localStorage for persistence
+   - Admin-protected settings
+   - Conversion and per-shop price override logic
+   - Comments explain key logic sections
+*/
+
+const STORAGE_KEY = 'BMC:v1';
+const DEFAULT_FLOORS = ['LG','G','UG','1st','2nd','3rd'];
+const defaultMultipliers = { shalwar:1.75, '1suit':3.5, '1.5suit':5.25, '2suit':7 };
+
+// App state shape
+let state = {
+  products: [], // {id,name,category,colors:[],qty_meters,cost_per_m,price_per_m,units:{...},thresh,imgBase64, sellingPrices:{ 'Plaza|Floor|Shop': price }}
+  roznama: [], // orders
+  collections: [], // payments recorded {id,shopKey,amount,date,time,orderIds[]}
+  expenses: [],
+  plazas: [], // [{name, floors:[{name,shopCount}]}]
+  admin: { pwdHash: null },
+  settings: { multipliers: defaultMultipliers },
+  // session holds transient runtime flags like admin login
+  session: { isAdmin: false }
+};
+
+// Utilities
+const uid = (p='id')=> p + '_' + Date.now() + '_' + Math.floor(Math.random()*9999);
+const toNumber = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const todayStr = ()=> (new Date()).toISOString().slice(0,10);
+
+// Save / Load
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+function load(){ const raw = localStorage.getItem(STORAGE_KEY); if(raw){ try{ state = JSON.parse(raw); state.settings = state.settings || { multipliers: defaultMultipliers }; }catch(e){ console.error('Load error',e); } } else { // initialize default plaza for first run
+    state.plazas = [{ name:'Main Plaza', floors: DEFAULT_FLOORS.map(f=>({ name:f, shopCount:10 })) }]; save(); }
+}
+
+// Crypto helper for admin password hashing (SHA-256)
+async function hashText(text){ const enc = new TextEncoder(); const data = enc.encode(text); const hash = await crypto.subtle.digest('SHA-256', data); return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+
+// Conversion logic: converts a quantity and unit into meters
+// Unit conversion rules are hard-coded as requested
+function unitToMeters(unit, qty){
+  if(unit === 'meter') return toNumber(qty);
+  if(unit === 'shalwar') return toNumber(qty) * state.settings.multipliers.shalwar;
+  if(unit === '1suit') return toNumber(qty) * state.settings.multipliers['1suit'];
+  if(unit === '1.5suit') return toNumber(qty) * state.settings.multipliers['1.5suit'];
+  if(unit === '2suit') return toNumber(qty) * state.settings.multipliers['2suit'];
+  return toNumber(qty);
+}
+
+// Price lookup: priority override key Plaza|Floor|Shop, then product default
+function getPriceForProduct(product, plaza, floor, shop){
+  if(product.sellingPrices){ const key = plaza + '|' + floor + '|' + shop; if(product.sellingPrices[key]) return toNumber(product.sellingPrices[key]); }
+  return toNumber(product.price_per_m);
+}
+
+// Require admin helper: ensures admin is logged in before performing an action
+async function requireAdminAction(actionCallback){
+  if(state.session && state.session.isAdmin) { try{ actionCallback(); } catch(e){ console.error(e); } return true; }
+  const ok = await showLogin();
+  if(ok){ try{ actionCallback(); } catch(e){ console.error(e); } return true; }
+  return false;
+}
+
+// Improved showLogin - returns true when admin session is active
+async function showLogin(){
+  // If no admin password set, prompt to create one
+  if(!state.admin || !state.admin.pwdHash){
+    const np = prompt('No admin password set. Enter a new admin password now (Cancel to skip):');
+    if(!np) return false; const h = await hashText(np); state.admin = state.admin || {}; state.admin.pwdHash = h; state.session.isAdmin = true; save(); alert('Admin password created and you are logged in'); return true;
+  }
+  const pwd = prompt('Admin password'); if(!pwd) return false; const h = await hashText(pwd); if(h === state.admin.pwdHash){ state.session.isAdmin = true; alert('Admin access granted'); return true; } else { alert('Incorrect password'); return false; }
+}
+
+// Stock operations
+function adjustProductStock(productId, deltaMeters){ // deltaMeters can be negative to decrement
+  const p = state.products.find(x=>x.id===productId); if(!p) return false; p.qty_meters = toNumber(p.qty_meters) + toNumber(deltaMeters); if(p.qty_meters < 0) p.qty_meters = 0; save(); return true;
+}
+
+// Prevent negative stock unless admin override: check before order
+function canFulfill(productId, metersNeeded){ const p = state.products.find(x=>x.id===productId); if(!p) return false; return p.qty_meters >= metersNeeded; }
+
+// Grouping shops for collections and roznama
+function shopKey(plaza,floor,shop){ return plaza + '|' + floor + '|' + shop; }
+
+// Rendering and UI wiring
+const tabs = [ {id:'stockPage', label:'Stock'}, {id:'roznamaPage', label:'Roznama'}, {id:'collectionsPage', label:'Collections'}, {id:'expensesPage', label:'Expenses'}, {id:'reportsPage', label:'Reports'}, {id:'adminPage', label:'Admin'} ];
+
+function initTabs(){ const el = document.getElementById('mainTabs'); el.innerHTML=''; tabs.forEach(t=>{ const b=document.createElement('button'); b.className='tab'; b.innerText=t.label; b.dataset.page=t.id; b.addEventListener('click', async ()=>{
+      // Gate admin-only pages (Stock, Admin)
+      if(t.id === 'stockPage' || t.id === 'adminPage'){
+        const ok = await requireAdminAction(()=>{ showPage(t.id); document.querySelectorAll('#mainTabs .tab').forEach(x=>x.classList.remove('active')); b.classList.add('active'); });
+        if(!ok) return;
+      } else {
+        showPage(t.id); document.querySelectorAll('#mainTabs .tab').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+      }
+    }); el.appendChild(b); }); document.querySelector('#mainTabs .tab').click(); }
+
+function showPage(id){ document.querySelectorAll('.page').forEach(p=>p.style.display='none'); const el = document.getElementById(id); if(el) el.style.display='block'; }
+
+// Product list render with low stock and edit options
+function renderProducts(){ const container = document.getElementById('productList'); container.innerHTML=''; if(state.products.length===0){ container.innerHTML='<div class="muted">No products yet</div>'; return; }
+  const table = document.createElement('table'); const thead = document.createElement('thead'); thead.innerHTML = '<tr><th>Product</th><th>Category</th><th>Stock(m)</th><th>Price/m</th><th>Status</th><th>Actions</th></tr>'; table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  state.products.forEach(p=>{
+    const tr=document.createElement('tr');
+    const status = p.qty_meters <= 0 ? '<span class="badge danger">Stock Out</span>' : (p.qty_meters <= p.thresh ? '<span class="badge">Low Stock</span>' : '');
+    let actionsHtml = '';
+    if(state.session && state.session.isAdmin){
+      actionsHtml = `<button class="tab" data-act="edit" data-id="${p.id}">Edit</button> <button class="tab" data-act="stockadj" data-id="${p.id}">Adjust</button> <button class="tab" data-act="prices" data-id="${p.id}">Prices</button>`;
+    } else {
+      actionsHtml = '<span class="muted">Admin only</span>';
+    }
+    tr.innerHTML = `<td><div style="display:flex;gap:8px;align-items:center"><div><strong>${escapeHtml(p.name)}</strong><div class="muted">Colors: ${p.colors.join(', ')}</div></div></div></td><td>${escapeHtml(p.category)}</td><td>${p.qty_meters.toFixed(2)}</td><td>${p.price_per_m.toFixed(2)}</td><td>${status}</td><td>${actionsHtml}</td>`;
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody); container.appendChild(table);
+  // wire up buttons only if admin - otherwise no buttons present
+  if(state.session && state.session.isAdmin){
+    container.querySelectorAll('button[data-act]').forEach(b=> b.addEventListener('click', e=>{ const act=b.dataset.act, id=b.dataset.id; if(act==='edit') openEditProduct(id); if(act==='stockadj') openStockAdjust(id); if(act==='prices') openPriceOverrides(id); }));
+  }
+}
+
+// Escape helper to avoid injection
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function openEditProduct(id=null){ document.getElementById('productEditor').style.display='block'; document.getElementById('productEditorTitle').innerText = id ? 'Edit Product' : 'Add Product'; const fields = ['prod_name','prod_category','prod_colors','prod_stock','prod_cost','prod_price','prod_thresh']; fields.forEach(f=>document.getElementById(f).value=''); ['u_meter','u_shalwar','u_1suit','u_15suit','u_2suit'].forEach(idc=>document.getElementById(idc).checked=false); document.getElementById('prod_img').value=''; document.getElementById('saveProduct').dataset.editId = id || '';
+  if(id){ const p = state.products.find(x=>x.id===id); if(!p) return; document.getElementById('prod_name').value = p.name; document.getElementById('prod_category').value = p.category; document.getElementById('prod_colors').value = p.colors.join(', '); document.getElementById('prod_stock').value = p.qty_meters; document.getElementById('prod_cost').value = p.cost_per_m; document.getElementById('prod_price').value = p.price_per_m; document.getElementById('prod_thresh').value = p.thresh; document.getElementById('u_meter').checked = !!p.units.meter; document.getElementById('u_shalwar').checked = !!p.units.shalwar; document.getElementById('u_1suit').checked = !!p.units['1suit']; document.getElementById('u_15suit').checked = !!p.units['1.5suit']; document.getElementById('u_2suit').checked = !!p.units['2suit']; }
+}
+
+function closeProductEditor(){ document.getElementById('productEditor').style.display='none'; document.getElementById('saveProduct').dataset.editId=''; }
+
+// Stock adjustment modal (simple prompt)
+function openStockAdjust(id){ const p = state.products.find(x=>x.id===id); if(!p) return alert('Product not found'); const val = prompt('Enter meters to ADD (positive) or REMOVE (negative):', '0'); if(val === null) return; const n = toNumber(val); if(n === 0) return; p.qty_meters += n; if(p.qty_meters < 0) p.qty_meters = 0; save(); }
+
+// Price overrides editor
+function openPriceOverrides(productId){ const p = state.products.find(x=>x.id===productId); if(!p) return; const panel = document.getElementById('adminPanel'); panel.innerHTML = '<h3>Per-shop Price Overrides for ' + escapeHtml(p.name) + '</h3>';
+  const form = document.createElement('div'); form.className='card'; const list = document.createElement('div'); form.appendChild(list);
+  // show existing
+  const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Plaza|Floor|Shop</th><th>Price</th><th>Action</th></tr></thead>'; const tbody = document.createElement('tbody'); table.appendChild(tbody);
+  for(const k in (p.sellingPrices || {})){ const tr=document.createElement('tr'); tr.innerHTML = `<td>${k}</td><td>${p.sellingPrices[k]}</td><td><button data-key="${k}">Delete</button></td>`; tbody.appendChild(tr); }
+  form.appendChild(table);
+  const addDiv = document.createElement('div'); addDiv.style='margin-top:8px'; addDiv.innerHTML = '<div style="display:flex;gap:8px"><input id="ov_plaza" placeholder="Plaza"><input id="ov_floor" placeholder="Floor"><input id="ov_shop" placeholder="Shop"><input id="ov_price" placeholder="Price" type="number"><button id="ov_save" class="btn">Save</button></div>';
+  form.appendChild(addDiv); panel.innerHTML=''; panel.appendChild(form);
+  form.querySelectorAll('button[data-key]').forEach(b=> b.addEventListener('click', ()=>{ const k=b.dataset.key; delete p.sellingPrices[k]; save(); alert('Override deleted'); openPriceOverrides(productId); }));
+  document.getElementById('ov_save').addEventListener('click', ()=>{ const plaza=document.getElementById('ov_plaza').value.trim(); const floor=document.getElementById('ov_floor').value.trim(); const shop=document.getElementById('ov_shop').value.trim(); const price=toNumber(document.getElementById('ov_price').value); if(!plaza||!floor||!shop|| price<=0) return alert('Fill fields'); p.sellingPrices = p.sellingPrices || {}; const key = plaza + '|' + floor + '|' + shop; p.sellingPrices[key] = price; save(); alert('Saved'); openPriceOverrides(productId); }); }
+
+// Orders (Roznama)
+function initOrderForm(){ document.getElementById('order_date').value = todayStr(); populatePlazaSelect(); populateShopSelect(); populateProductSelect(); document.getElementById('order_product').addEventListener('change', onOrderProductChange); document.getElementById('order_plaza').addEventListener('change', ()=>{ populateFloorSelect(); populateShopSelect(); updateOrderPrice(); }); document.getElementById('order_floor').addEventListener('change', ()=>{ populateShopSelect(); updateOrderPrice(); }); document.getElementById('order_shop').addEventListener('change', updateOrderPrice); ['order_qty','order_unit','order_price','order_return_qty','order_received'].forEach(id=>document.getElementById(id).addEventListener('input', updateOrderBill)); }
+
+function populatePlazaSelect(){ const sel = document.getElementById('order_plaza'); sel.innerHTML=''; state.plazas.forEach(p=>{ const o=document.createElement('option'); o.value=p.name; o.innerText = p.name; sel.appendChild(o); }); }
+function populateFloorSelect(){ const plaza = document.getElementById('order_plaza').value; const p = state.plazas.find(x=>x.name===plaza) || state.plazas[0]; const sel = document.getElementById('order_floor'); sel.innerHTML=''; // ensure priority order
+  const ordered = DEFAULT_FLOORS.filter(f=> p.floors.some(ff=>ff.name === f)).concat(p.floors.filter(ff=>!DEFAULT_FLOORS.includes(ff.name)).map(ff=>ff.name)); ordered.forEach(fn=>{ const o=document.createElement('option'); o.value=fn; o.innerText=fn; sel.appendChild(o); }); }
+function populateShopSelect(){ const plaza = document.getElementById('order_plaza').value; const floor = document.getElementById('order_floor').value || (state.plazas[0] && state.plazas[0].floors[0] && state.plazas[0].floors[0].name); const p = state.plazas.find(x=>x.name===plaza) || state.plazas[0]; const f = p.floors.find(ff=>ff.name === floor) || p.floors[0]; const sel = document.getElementById('order_shop'); sel.innerHTML=''; const count = Math.min(60, f.shopCount || 10); for(let i=1;i<=count;i++){ const o=document.createElement('option'); o.value=i; o.innerText=i; sel.appendChild(o); } }
+function populateProductSelect(){ const sel = document.getElementById('order_product'); sel.innerHTML=''; const empty = document.createElement('option'); empty.value=''; empty.innerText='-- select product --'; sel.appendChild(empty); state.products.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.innerText = p.name; sel.appendChild(o); }); }
+
+function onOrderProductChange(){ const pid = document.getElementById('order_product').value; const p = state.products.find(x=>x.id===pid); const colorSel = document.getElementById('order_color'); colorSel.innerHTML=''; if(!p) return; p.colors.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.innerText=c; colorSel.appendChild(o); }); updateOrderPrice(); }
+
+function updateOrderPrice(){ const pid = document.getElementById('order_product').value; const p = state.products.find(x=>x.id===pid); if(!p) return; const plaza=document.getElementById('order_plaza').value; const floor=document.getElementById('order_floor').value; const shop=document.getElementById('order_shop').value; const price = getPriceForProduct(p, plaza, floor, shop); document.getElementById('order_price').value = price; updateOrderBill(); }
+
+function updateOrderBill(){ const qty = toNumber(document.getElementById('order_qty').value); const unit = document.getElementById('order_unit').value; const priceUnit = toNumber(document.getElementById('order_price').value);
+  // Determine how to calculate bill: convert to meters then multiply by per-meter price
+  const meters = unitToMeters(unit, qty);
+  const bill = meters * priceUnit;
+  document.getElementById('order_bill').value = bill.toFixed(2);
+}
+
+function saveOrder(){ const pid = document.getElementById('order_product').value; if(!pid) return alert('Select product'); const p = state.products.find(x=>x.id===pid); const date = document.getElementById('order_date').value || todayStr(); const plaza = document.getElementById('order_plaza').value; const floor = document.getElementById('order_floor').value; const shop = document.getElementById('order_shop').value; const cust = document.getElementById('order_customer').value.trim(); const unit = document.getElementById('order_unit').value; const qty = toNumber(document.getElementById('order_qty').value); const priceUnit = toNumber(document.getElementById('order_price').value); const bill = toNumber(document.getElementById('order_bill').value); const received = toNumber(document.getElementById('order_received').value); const retQty = toNumber(document.getElementById('order_return_qty').value);
+  const meters = unitToMeters(unit, qty);
+  // Stock check and prevent negative stock unless admin override
+  if(!canFulfill(pid, meters - retQty)){
+    if(!confirm('This order will cause negative stock. Prevent? Click Cancel to allow (admin only).')) return; // safer: prevent by default
+  }
+  // image
+  const file = document.getElementById('order_img').files[0]; const order = { id: uid('O'), date, plaza, floor, shop, customer: cust, productId: pid, color: document.getElementById('order_color').value, unit, qty, meters, priceUnit, bill, received, retQty, notes: document.getElementById('order_notes').value, img:null, pending: bill - received - (retQty * priceUnit) };
+  if(file){ const reader = new FileReader(); reader.onload = function(e){ order.img = e.target.result; finalizeOrderSave(order, p, retQty); }; reader.readAsDataURL(file); } else finalizeOrderSave(order, p, retQty);
+}
+
+function finalizeOrderSave(order, product, retQty){ // update stock: decrement meters sold, add meters for return
+  const soldMeters = order.meters - unitToMeters(order.unit, retQty);
+  if(soldMeters > 0){ product.qty_meters = Math.max(0, product.qty_meters - soldMeters); }
+  if(order.retQty > 0){ product.qty_meters = Number(product.qty_meters) + unitToMeters(order.unit, order.retQty); }
+  state.roznama.push(order); save(); alert('Order saved'); clearOrderForm(); }
+
+function clearOrderForm(){ document.getElementById('order_customer').value=''; document.getElementById('order_product').value=''; document.getElementById('order_color').innerHTML=''; document.getElementById('order_qty').value='1'; document.getElementById('order_price').value=''; document.getElementById('order_bill').value=''; document.getElementById('order_received').value='0'; document.getElementById('order_return_qty').value='0'; document.getElementById('order_notes').value=''; document.getElementById('order_img').value=''; renderRoznamaGrouped(); }
+
+function renderRoznamaGrouped(){ const container = document.getElementById('roznamaGrouped'); container.innerHTML=''; const date = document.getElementById('order_date').value || todayStr(); // group by shopKey for that date
+  const orders = state.roznama.filter(o=> o.date === date);
+  if(orders.length===0){ container.innerHTML='<div class="muted">No orders for this date</div>'; return; }
+  // create a map plaza|floor|shop -> aggregated
+  const map = {};
+  orders.forEach(o=>{ const k = shopKey(o.plaza,o.floor,o.shop); map[k] = map[k] || { plaza:o.plaza, floor:o.floor, shop:o.shop, orders:[], totals:{meters:0,bill:0,received:0,return:0,pending:0} }; map[k].orders.push(o); map[k].totals.meters += toNumber(o.meters); map[k].totals.bill += toNumber(o.bill); map[k].totals.received += toNumber(o.received); map[k].totals.return += toNumber(o.retQty) * toNumber(o.priceUnit || 0); map[k].totals.pending += toNumber(o.pending); });
+  // sort by plaza -> floor -> shop (floors in our priority)
+  const arr = Object.values(map).sort((a,b)=>{ if(a.plaza!==b.plaza) return a.plaza.localeCompare(b.plaza); const fa = DEFAULT_FLOORS.indexOf(a.floor), fb = DEFAULT_FLOORS.indexOf(b.floor); if(fa !== fb) return fa - fb; return Number(a.shop) - Number(b.shop); });
+  arr.forEach(group=>{
+    const el = document.createElement('div'); el.className='card'; el.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between"><div><strong>${escapeHtml(group.plaza)} — ${escapeHtml(group.floor)} — Shop ${group.shop}</strong><div class="muted">${group.orders.length} orders | ${group.totals.meters.toFixed(2)} m | Bill: ${group.totals.bill.toFixed(2)} | Pending: ${group.totals.pending.toFixed(2)}</div></div><div><button class="tab" data-act="expand">Expand</button> <button class="tab" data-act="collect">Collect</button></div></div><div class="muted" style="display:none;margin-top:8px" data-body></div>`;
+    container.appendChild(el);
+    const btns = el.querySelectorAll('button'); btns.forEach(b=> b.addEventListener('click', ()=>{ const act=b.dataset.act; if(act==='expand'){ const body = el.querySelector('[data-body]'); if(body.style.display==='none'){ body.innerHTML = renderOrderLines(group.orders); body.style.display='block'; b.innerText='Collapse'; } else { el.querySelector('[data-body]').style.display='none'; b.innerText='Expand'; } } if(act==='collect'){ collectForShop(group.plaza, group.floor, group.shop); } }));
+  });
+}
+
+function renderOrderLines(orders){ let html = '<table><thead><tr><th>Time</th><th>Customer</th><th>Product</th><th>Unit×Qty</th><th>Meters</th><th>Bill</th><th>Received</th><th>Pending</th></tr></thead><tbody>';
+  orders.forEach(o=>{ const p = state.products.find(x=>x.id===o.productId) || {name:'(unknown)', cost_per_m:0}; const pending = (o.bill - o.received - (o.retQty * o.priceUnit || 0)).toFixed(2); html += `<tr><td class="muted">${o.id.split('_')[1] || ''}</td><td>${escapeHtml(o.customer||'Shop')}</td><td>${escapeHtml(p.name)}</td><td>${o.unit} × ${o.qty}</td><td>${o.meters.toFixed(2)}</td><td>${o.bill.toFixed(2)}</td><td>${o.received.toFixed(2)}</td><td>${pending}</td></tr>`; }); html += '</tbody></table>'; return html; }
+
+function collectForShop(plaza,floor,shop){ const amountStr = prompt(`Enter collection amount to apply for ${plaza} ${floor} Shop ${shop}`,'0'); if(amountStr === null) return; const amt = toNumber(amountStr); if(amt <= 0) return alert('Amount must be > 0'); // apply to oldest pending orders for that shop
+  const pendingOrders = state.roznama.filter(o=> o.plaza===plaza && o.floor===floor && String(o.shop)===String(shop) && (o.bill - o.received - (o.retQty * o.priceUnit || 0)) > 0).sort((a,b)=> new Date(a.date) - new Date(b.date)); let remaining = amt; const appliedOrderIds = [];
+  for(const o of pendingOrders){ const pending = o.bill - o.received - (o.retQty * o.priceUnit || 0); if(remaining <= 0) break; const take = Math.min(remaining, pending); o.received = toNumber(o.received) + take; remaining -= take; appliedOrderIds.push(o.id); }
+  state.collections.push({ id: uid('C'), plaza, floor, shop, amount: amt - remaining, date: todayStr(), time: new Date().toLocaleTimeString(), orderIds: appliedOrderIds }); save(); alert('Collection recorded'); }
+
+// Collections list render
+function renderCollections(from,to,nightOnly=false){ const container = document.getElementById('collectionsList'); container.innerHTML=''; const fromD = from ? new Date(from) : new Date('1970-01-01'); const toD = to ? new Date(to) : new Date(); const shops = {}; state.roznama.forEach(o=>{ const d = new Date(o.date); if(d < fromD || d > toD) return; const k = shopKey(o.plaza,o.floor,o.shop); shops[k] = shops[k] || { plaza:o.plaza, floor:o.floor, shop:o.shop, orders:[] }; shops[k].orders.push(o); }); const arr = Object.values(shops).sort((a,b)=> a.plaza.localeCompare(b.plaza) || DEFAULT_FLOORS.indexOf(a.floor) - DEFAULT_FLOORS.indexOf(b.floor) || a.shop - b.shop);
+  arr.forEach(s=>{ const totBill = s.orders.reduce((s0,o)=>s0 + toNumber(o.bill),0); const totReceived = s.orders.reduce((s0,o)=>s0 + toNumber(o.received),0); const totPending = totBill - totReceived; if(nightOnly && totPending <= 0) return; const div = document.createElement('div'); div.className='card'; div.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${escapeHtml(s.plaza)} — ${escapeHtml(s.floor)} — Shop ${s.shop}</strong><div class="muted">Orders: ${s.orders.length}</div></div><div><div>Bill: ${totBill.toFixed(2)}</div><div>Received: ${totReceived.toFixed(2)}</div><div class="danger">Pending: ${totPending.toFixed(2)}</div><div style="margin-top:8px"><button class="btn" data-act="collect">Record Collection</button></div></div></div>`; container.appendChild(div); div.querySelector('button[data-act="collect"]').addEventListener('click', ()=> collectForShop(s.plaza,s.floor,s.shop)); }); }
+
+// Expenses
+function saveExpense(){ const date = document.getElementById('exp_date').value || todayStr(); const plaza = document.getElementById('exp_plaza').value; const cat = document.getElementById('exp_cat').value; const name = document.getElementById('exp_name').value; const amount = toNumber(document.getElementById('exp_amount').value); const notes = document.getElementById('exp_notes').value; if(!name || amount <= 0) return alert('Name and amount required'); state.expenses.push({ id: uid('X'), date, plaza, category:cat, name, amount, notes }); save(); alert('Saved'); document.getElementById('exp_name').value=''; document.getElementById('exp_amount').value=''; renderExpenses(); }
+function renderExpenses(){ const container = document.getElementById('expenseList'); container.innerHTML=''; if(state.expenses.length===0) return container.innerHTML='<div class="muted">No expenses</div>'; const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Date</th><th>Name</th><th>Plaza</th><th>Category</th><th>Amount</th></tr></thead>'; const tbody = document.createElement('tbody'); state.expenses.slice().reverse().forEach(e=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${e.date}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.plaza||'')}</td><td>${escapeHtml(e.category||'')}</td><td>${e.amount.toFixed(2)}</td>`; tbody.appendChild(tr); }); table.appendChild(tbody); container.appendChild(table); }
+
+// Reports
+function generateReport(from,to){ const fromD = new Date(from); const toD = new Date(to); // inclusive
+  const report = { totalBill:0, totalReceived:0, totalReturn:0, totalExpenses:0, costOfGoods:0, grossProfit:0, shops: {} };
+  state.roznama.forEach(o=>{ const d = new Date(o.date); if(d < fromD || d > toD) return; report.totalBill += toNumber(o.bill); report.totalReceived += toNumber(o.received); report.totalReturn += toNumber(o.retQty || 0) * toNumber(o.priceUnit || 0); const p = state.products.find(x=>x.id===o.productId); const cost = p ? toNumber(p.cost_per_m) * toNumber(o.meters) : 0; report.costOfGoods += cost; const shopk = shopKey(o.plaza,o.floor,o.shop); report.shops[shopk] = report.shops[shopk] || { plaza:o.plaza, floor:o.floor, shop:o.shop, soldMeters:0, suits:0, shalwars:0, received:0, pending:0 }; report.shops[shopk].soldMeters += toNumber(o.meters); report.shops[shopk].received += toNumber(o.received); report.shops[shopk].pending += (toNumber(o.bill) - toNumber(o.received)); });
+  report.totalExpenses = state.expenses.reduce((s,e)=>{ const d=new Date(e.date); return (d>=fromD && d<=toD) ? s + toNumber(e.amount) : s; },0);
+  report.grossProfit = report.totalBill - report.costOfGoods - report.totalExpenses;
+  return report; }
+
+function renderReportOutput(rep){ const container = document.getElementById('reportOutput'); container.innerHTML = `<div class="card"><h3>Summary</h3><div>Total Bill: ${rep.totalBill.toFixed(2)}</div><div>Total Received: ${rep.totalReceived.toFixed(2)}</div><div>Total Returns: ${rep.totalReturn.toFixed(2)}</div><div>Total Expenses: ${rep.totalExpenses.toFixed(2)}</div><div>Cost of Goods: ${rep.costOfGoods.toFixed(2)}</div><div><strong>Gross Profit: ${rep.grossProfit.toFixed(2)}</strong></div></div>`;
+  const shopArr = Object.values(rep.shops); if(shopArr.length){ const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Shop</th><th>Sold Meters</th><th>Received</th><th>Pending</th></tr></thead>'; const tbody = document.createElement('tbody'); shopArr.forEach(s=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${escapeHtml(s.plaza)}|${escapeHtml(s.floor)}|${s.shop}</td><td>${s.soldMeters.toFixed(2)}</td><td>${s.received.toFixed(2)}</td><td class="danger">${s.pending.toFixed(2)}</td>`; tbody.appendChild(tr); }); table.appendChild(tbody); container.appendChild(table); }
+}
+
+// Export / Import
+function exportJSON(){ const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download = 'bmc_backup_'+todayStr()+'.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+function importJSON(){ const input = document.createElement('input'); input.type='file'; input.accept='application/json'; input.onchange = e => { const file = e.target.files[0]; if(!file) return; const reader = new FileReader(); reader.onload = ev => { try{ const obj = JSON.parse(ev.target.result); if(!obj) throw 0; if(confirm('Import will REPLACE local data. Continue?')){ state = obj; save(); alert('Imported'); } }catch(err){ alert('Invalid file'); } }; reader.readAsText(file); }; input.click(); }
+
+// CSV export: export report to CSV
+function exportReportCsv(rep, from, to){ const rows = [['Shop','SoldMeters','Received','Pending']]; Object.values(rep.shops).forEach(s=> rows.push([`${s.plaza}|${s.floor}|${s.shop}`, s.soldMeters, s.received, s.pending])); const csv = rows.map(r=> r.map(c=> '"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'); const blob = new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `bmc_report_${from}_${to}.csv`; document.body.appendChild(a); a.click(); a.remove(); }
+
+// Admin features: manage plazas/floors/shops, change password, factory reset
+function renderAdminPanel(){ const panel = document.getElementById('adminPanel'); panel.innerHTML=''; const p=document.createElement('div'); p.innerHTML = '<h3>Plazas & Floors</h3>'; const list = document.createElement('div'); state.plazas.forEach((pl,pi)=>{ const div=document.createElement('div'); div.className='card'; let floorsHtml = pl.floors.map((f,fi)=> `<div style="display:flex;gap:8px;align-items:center"><strong>${escapeHtml(f.name)}</strong> Shops: <input data-pi="${pi}" data-fi="${fi}" class="small" value="${f.shopCount}" /> <button data-act="rf" data-pi="${pi}" data-fi="${fi}">Remove</button></div>`).join(''); div.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${escapeHtml(pl.name)}</strong></div><div><button data-act="addFloor" data-pi="${pi}" class="btn">Add Floor</button> <button data-act="delPlaza" data-pi="${pi}" class="tab">Delete Plaza</button></div></div>${floorsHtml}`; list.appendChild(div); }); p.appendChild(list);
+  const addPl = document.createElement('div'); addPl.style='margin-top:12px'; addPl.innerHTML = '<input id="newPlazaName" placeholder="New Plaza name"><button id="addPlazaBtn" class="btn">Add Plaza</button>'; p.appendChild(addPl); panel.appendChild(p);
+  // wire events
+  panel.querySelectorAll('button[data-act]').forEach(b=> b.addEventListener('click', e=>{ const act=b.dataset.act, pi=Number(b.dataset.pi), fi=Number(b.dataset.fi); if(act==='addFloor'){ const name = prompt('Floor name?','NewFloor'); if(!name) return; state.plazas[pi].floors.push({ name, shopCount:10 }); save(); renderAdminPanel(); } if(act==='delPlaza'){ if(confirm('Delete plaza?')){ state.plazas.splice(pi,1); save(); renderAdminPanel(); } } if(act==='rf'){ if(confirm('Remove floor?')){ state.plazas[pi].floors.splice(fi,1); save(); renderAdminPanel(); } } }));
+  document.getElementById('addPlazaBtn').addEventListener('click', ()=>{ const name = document.getElementById('newPlazaName').value.trim(); if(!name) return alert('Enter name'); state.plazas.push({ name, floors: DEFAULT_FLOORS.map(f=>({ name:f, shopCount:10 })) }); save(); renderAdminPanel(); });
+  // shop count edits
+  panel.querySelectorAll('input[data-pi]').forEach(inp=> inp.addEventListener('change', ()=>{ const pi=Number(inp.dataset.pi), fi=Number(inp.dataset.fi); state.plazas[pi].floors[fi].shopCount = Math.min(60, Math.max(1, Number(inp.value)||1)); save(); }));
+}
+
+async function adminChangePassword(){ const cur = prompt('Current password (leave empty to set new if none)'); if(state.admin.pwdHash && cur){ const h = await hashText(cur); if(h !== state.admin.pwdHash) return alert('Incorrect'); }
+  const np = prompt('Enter new admin password'); if(!np) return; const h2 = await hashText(np); state.admin.pwdHash = h2; save(); alert('Password updated'); }
+
+function factoryReset(){ if(!confirm('Factory Reset will erase ALL data. Confirm?')) return; state = { products:[], roznama:[], collections:[], expenses:[], plazas: [{ name:'Main Plaza', floors: DEFAULT_FLOORS.map(f=>({ name:f, shopCount:10 })) }], admin: { pwdHash: null }, settings:{ multipliers: defaultMultipliers } }; save(); alert('Reset done'); }
+
+// (showLogin is implemented earlier with improved behavior)
+
+// Helpers for product save
+async function saveProductFromEditor(){
+  // Only admin can save or edit products
+  if(!state.session || !state.session.isAdmin){ const ok = await showLogin(); if(!ok) return; }
+  const id = document.getElementById('saveProduct').dataset.editId; const name = document.getElementById('prod_name').value.trim(); if(!name) return alert('Name required'); const category = document.getElementById('prod_category').value.trim(); const colors = document.getElementById('prod_colors').value.split(',').map(s=>s.trim()).filter(Boolean); const stock = toNumber(document.getElementById('prod_stock').value); const cost = toNumber(document.getElementById('prod_cost').value); const price = toNumber(document.getElementById('prod_price').value); const units = { meter:document.getElementById('u_meter').checked, shalwar:document.getElementById('u_shalwar').checked, '1suit':document.getElementById('u_1suit').checked, '1.5suit':document.getElementById('u_15suit').checked, '2suit':document.getElementById('u_2suit').checked }; const thresh = toNumber(document.getElementById('prod_thresh').value) || 1; const file = document.getElementById('prod_img').files[0]; const finish = (imgBase64)=>{ if(id){ const p = state.products.find(x=>x.id===id); if(p){ p.name=name; p.category=category; p.colors=colors; p.qty_meters=stock; p.cost_per_m=cost; p.price_per_m=price; p.units=units; p.thresh=thresh; if(imgBase64) p.imgBase64 = imgBase64; } } else { const obj = { id: uid('P'), name, category, colors, qty_meters:stock, cost_per_m:cost, price_per_m:price, units, thresh, imgBase64: imgBase64 || null, sellingPrices: {} }; state.products.push(obj); } save(); closeProductEditor(); alert('Saved'); };
+  if(file){ const reader = new FileReader(); reader.onload = e => finish(e.target.result); reader.readAsDataURL(file); } else finish(null);
+}
+
+// Event wiring
+function wireEvents(){ document.getElementById('newProductBtn').addEventListener('click', ()=> requireAdminAction(()=> openEditProduct())); document.getElementById('cancelProduct').addEventListener('click', closeProductEditor); document.getElementById('saveProduct').addEventListener('click', saveProductFromEditor);
+  document.getElementById('saveOrder').addEventListener('click', saveOrder); document.getElementById('clearOrder').addEventListener('click', clearOrderForm);
+  document.getElementById('col_filter').addEventListener('click', ()=> renderCollections(document.getElementById('col_from').value, document.getElementById('col_to').value)); document.getElementById('nightMode').addEventListener('click', ()=> renderCollections(document.getElementById('col_from').value, document.getElementById('col_to').value, true));
+  document.getElementById('saveExp').addEventListener('click', saveExpense);
+  document.getElementById('genReport').addEventListener('click', ()=>{ const from=document.getElementById('rep_from').value; const to=document.getElementById('rep_to').value; if(!from||!to) return alert('Select range'); const rep = generateReport(from,to); renderReportOutput(rep); window.latestReport = { rep, from, to }; });
+  document.getElementById('exportCsv').addEventListener('click', ()=>{ if(!window.latestReport) return alert('Generate report first'); exportReportCsv(window.latestReport.rep, window.latestReport.from, window.latestReport.to); });
+  document.getElementById('exportJson').addEventListener('click', exportJSON); document.getElementById('importJson').addEventListener('click', importJSON);
+  document.getElementById('loginBtn').addEventListener('click', showLogin);
+  document.getElementById('searchBtn').addEventListener('click', ()=>{ const q = document.getElementById('globalSearch').value.trim().toLowerCase(); if(!q) return alert('Enter search'); // search products and orders
+    const prod = state.products.filter(p=> p.name.toLowerCase().includes(q) || (p.colors||[]).join(',').toLowerCase().includes(q)); const orders = state.roznama.filter(o=> (o.customer||'').toLowerCase().includes(q) || o.date.includes(q)); alert(`Found ${prod.length} products and ${orders.length} orders (use filters in UI for detailed search)`); });
+  document.getElementById('factoryReset').addEventListener('click', ()=>{ if(!confirm('Admin required to reset. Continue?')) return; requireAdminAction(()=>{ if(confirm('Proceed factory reset?')) factoryReset(); }); });
+  document.getElementById('managePlazas').addEventListener('click', ()=> requireAdminAction(()=> renderAdminPanel()));
+  document.getElementById('priceOverrides').addEventListener('click', ()=> requireAdminAction(()=>{ const id = prompt('Enter product ID to set overrides'); if(!id) return; openPriceOverrides(id); }));
+  document.getElementById('changePass').addEventListener('click', ()=> requireAdminAction(()=> adminChangePassword()));
+  document.getElementById('exportJson').addEventListener('click', exportJSON); document.getElementById('importJson').addEventListener('click', importJSON);
+}
+
+function renderAll(){ renderProducts(); populateProductSelect(); renderRoznamaGrouped(); renderExpenses(); }
+
+// Initial load
+load(); initTabs(); wireEvents(); initOrderForm(); renderAll();
+
+// Quick sample dataset loader for easier testing (not run by default)
+function loadSampleData(){ if(confirm('Load sample data?')){ state.products = [ { id: uid('P'), name:'Blue Kurta', category:'Kurta', colors:['Blue','Black'], qty_meters:120, cost_per_m:200, price_per_m:300, units:{meter:true, shalwar:true,'1suit':true,'1.5suit':true,'2suit':true}, thresh:5, sellingPrices: {} }, { id: uid('P'), name:'White Shalwar', category:'Shalwar', colors:['White'], qty_meters:80, cost_per_m:100, price_per_m:180, units:{meter:true, shalwar:true,'1suit':false,'1.5suit':false,'2suit':false}, thresh:3, sellingPrices:{} } ]; state.roznama = []; state.expenses = []; state.plazas = [{ name:'Main Plaza', floors: DEFAULT_FLOORS.map(f=>({ name:f, shopCount:10 })) }]; save(); alert('Sample loaded'); }
+}
+
+// Expose loadSampleData for debugging
+window.loadSampleData = loadSampleData;
+
+</script>
+</body>
+</html>
